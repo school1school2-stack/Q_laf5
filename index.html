@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محاكي القدرات اللفظي - أ/ عبدالعزيز الفيفي</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <style>
+        :root { 
+            --main-color: #2c3e50; 
+            --bg-color: #f4f7f6; 
+            --white: #ffffff; 
+            --correct: #27ae60; 
+            --wrong: #e74c3c;
+            --passage-bg: rgba(0,0,0,0.03);
+        }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--bg-color); display: flex; justify-content: center; padding: 20px; margin: 0; user-select: none; transition: background 0.5s; }
+        .quiz-card { background: var(--white); width: 100%; max-width: 900px; border-radius: 15px; box-shadow: 0 5px 25px rgba(0,0,0,0.08); border-top: 12px solid var(--main-color); padding: 35px; position: relative; }
+        .header { text-align: center; border-bottom: 2px solid #f0f0f0; margin-bottom: 25px; padding-bottom: 15px; }
+        .nav-bar { display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.02); padding: 15px 25px; border-radius: 10px; margin-bottom: 25px; border: 1px solid #eee; }
+        .challenger-box { color: var(--main-color); font-weight: bold; }
+        .q-type-badge { background: var(--main-color); color: white; padding: 8px 20px; border-radius: 8px; font-size: 1.1rem; font-weight: bold; }
+        .q-text { font-size: 1.6rem; font-weight: bold; text-align: center; line-height: 1.8; color: #2c3e50; padding: 10px; border-radius: 12px; min-height: 50px; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+        .reading-passage { background-color: var(--passage-bg); border-right: 6px solid var(--main-color); padding: 20px; margin: 15px 0; border-radius: 8px; text-align: justify; font-size: 1.2rem; line-height: 1.9; color: #333; width: 100%; box-sizing: border-box; display: block; }
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 25px; }
+        .opt { padding: 20px; border: 2px solid #ecf0f1; border-radius: 12px; cursor: pointer; text-align: center; font-size: 1.3rem; background: #fff; transition: 0.2s; color: #34495e; font-weight: 600; }
+        .opt:hover { border-color: var(--main-color); background: #f9fbfb; }
+        .correct { background: var(--correct) !important; color: white !important; border-color: var(--correct) !important; }
+        .wrong { background: var(--wrong) !important; color: white !important; border-color: var(--wrong) !important; }
+        .btn { background: var(--main-color); color: white; padding: 15px 55px; border: none; border-radius: 8px; cursor: pointer; font-size: 1.1rem; font-weight: bold; display: inline-block; text-decoration: none; transition: 0.3s; }
+        .btn:hover { opacity: 0.9; transform: translateY(-2px); }
+        .hidden { display: none !important; }
+        input { width: 80%; padding: 15px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 15px; text-align: center; font-size: 1.1rem; }
+
+        @media (max-width: 600px) {
+            body { padding: 10px; }
+            .quiz-card { padding: 20px 15px; border-top-width: 8px; }
+            .nav-bar { padding: 10px; flex-direction: column; gap: 10px; }
+            .q-text { font-size: 1.3rem; }
+            .options-grid { grid-template-columns: 1fr; gap: 12px; }
+            .opt { padding: 15px; font-size: 1.1rem; }
+            .btn { width: 100%; padding: 12px; box-sizing: border-box; }
+            input { width: 100%; box-sizing: border-box; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="quiz-card">
+    <div class="header">
+        <h3>ثانوية الأمير عبدالمجيد 🎓</h3>
+        <h4>أ / عبدالعزيز الفيفي ✨</h4>
+    </div>
+
+    <div id="lock-screen" class="hidden" style="text-align: center; padding: 20px;">
+        <div style="margin-bottom: 20px;">
+            <h1 style="font-size: 5rem; margin: 0; color: #e74c3c;">🚫</h1>
+            <h2 style="color: #e74c3c; margin-top: 10px;">تنبيه النظام</h2>
+        </div>
+        <div id="lock-message" style="font-size: 1.1rem; line-height: 1.6; color: #555; margin-bottom: 25px; padding: 0 10px;"></div>
+        <div id="lock-actions" style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+            <p style="font-size: 0.9rem; color: #888; margin: 0;">يمكنك تجربة هذا الرابط:</p>
+            <a id="lock-link" href="https://aztlaztl1512-bit.github.io/MAHME-/" class="btn" style="background-color: #27ae60; width: 220px; padding: 12px; font-size: 1rem;">اضغط هنا للانتقال ⬅</a>
+            <button class="btn" onclick="location.reload()" style="background-color: #7c2d12; width: 160px; padding: 10px; font-size: 1rem;">العودة</button>
+        </div>
+    </div>
+
+    <div id="start-page" style="text-align: center;">
+        <p style="font-weight: bold; color: var(--main-color);">أدخل إيميل منصة مدرستي لبدء التحدي</p>
+        <input type="email" id="studentEmail" placeholder="sxxxxxxx@rb.moe.gov.sa">
+        <br>
+        <button class="btn" onclick="verifyAndStart()">دخول المنصة 🚀</button>
+        <p id="status-msg" style="margin-top: 15px; font-weight: bold;"></p>
+    </div>
+
+    <div id="quiz-page" class="hidden">
+        <div class="nav-bar">
+            <div id="q-counter" style="font-weight: bold;"></div>
+            <div id="challenger-display" class="challenger-box"></div> 
+            <div id="timer" style="font-weight: 900; font-size: 1.6rem; color: var(--wrong);">45</div>
+        </div>
+        <div style="text-align: right; margin-bottom: 10px;">
+            <span id="q-type-label" class="q-type-badge"></span>
+        </div>
+        <div id="question-text" class="q-text"></div>
+        <div id="options-area" class="options-grid"></div>
+        <div style="text-align: center; margin-top: 35px;">
+            <button id="next-btn" class="btn hidden" onclick="nextQuestion()">السؤال التالي ⮕</button>
+        </div>
+    </div>
+
+    <div id="result-page" class="hidden" style="text-align: center;">
+        <h2 id="final-greeting"></h2>
+        <div style="font-size: 5rem; font-weight: bold; margin: 25px 0; color: var(--main-color);" id="score-text"></div>
+        <button class="btn" onclick="location.reload()" style="padding: 15px 80px;">خروج</button>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = { 
+        apiKey: "AIzaSyBkCO7FDQXd89YDf843J4_AtvEFvzzt-R0", 
+        authDomain: "aztlg-494c3.firebaseapp.com", 
+        projectId: "aztlg-494c3", 
+        storageBucket: "aztlg-494c3.firebasestorage.app", 
+        messagingSenderId: "597051893949", 
+        appId: "1:597051893949:web:de5554ac900317a92b2fd4" 
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const themes = [
+        {main: "#800000", bg: "#fdf1f1", pbg: "rgba(128, 0, 0, 0.05)"},
+        {main: "#2c3e50", bg: "#f4f7f6", pbg: "rgba(44, 62, 80, 0.05)"},
+        {main: "#1e3a8a", bg: "#eff6ff", pbg: "rgba(30, 58, 138, 0.05)"},
+        {main: "#065f46", bg: "#ecfdf5", pbg: "rgba(6, 95, 70, 0.05)"},
+        {main: "#b45309", bg: "#fffbeb", pbg: "rgba(180, 83, 9, 0.05)"},
+        {main: "#6d28d9", bg: "#f5f3ff", pbg: "rgba(109, 40, 217, 0.05)"},
+        {main: "#0369a1", bg: "#f0f9ff", pbg: "rgba(3, 105, 161, 0.05)"},
+        {main: "#be185d", bg: "#fff1f2", pbg: "rgba(190, 24, 93, 0.05)"},
+        {main: "#15803d", bg: "#f0fdf4", pbg: "rgba(21, 128, 61, 0.05)"},
+        {main: "#7c2d12", bg: "#fff7ed", pbg: "rgba(124, 45, 18, 0.05)"}
+    ];
+    const theme = themes[Math.floor(Math.random() * themes.length)];
+    document.documentElement.style.setProperty('--main-color', theme.main);
+    document.documentElement.style.setProperty('--bg-color', theme.bg);
+    document.documentElement.style.setProperty('--passage-bg', theme.pbg);
+
+    const rawQuizData = [
+    // --- 1. التناظر اللفظي (8 أسئلة) ---
+    { t: "التناظر اللفظي", q: "صيف : حر", opts: ["سماء : صفاء", "مطر : شمس", "برد : شتاء", "ليل : ظلام"], ans: "ليل : ظلام" },
+    { t: "التناظر اللفظي", q: "ضعف : وهن", opts: ["استقرار : ثبات", "نبض : حياة", "أظهر : أخفى", "يضحك : يبكي"], ans: "استقرار : ثبات" },
+    { t: "التناظر اللفظي", q: "تنقل : قطار", opts: ["صلاة : وضوء", "شراء : دراهم", "عين : بصر", "أذن : سماع"], ans: "شراء : دراهم" },
+    { t: "التناظر اللفظي", q: "تنقية : هواء", opts: ["صيد : سمك", "تحرير : مقال", "مطر : مظلة", "حرارة : ترمومتر"], ans: "تحرير : مقال" },
+    { t: "التناظر اللفظي", q: "متعرج : مستقيم", opts: ["مخطئ : مصيب", "أرسل : أوصل", "فرح : سرور", "بخل : شح"], ans: "مخطئ : مصيب" },
+    { t: "التناظر اللفظي", q: "بحبوحة : رخاء", opts: ["شؤم : فأل", "نصيحة : قبول", "تهور : خسارة", "عصيان : تمرد"], ans: "عصيان : تمرد" },
+    { t: "التناظر اللفظي", q: "كان : صار", opts: ["سيارة : ناقلة", "نحو : كتابة", "نسخ : قراءة", "حدث : زمان"], ans: "سيارة : ناقلة" },
+    { t: "التناظر اللفظي", q: "ماء : قناة", opts: ["دم : شريان", "علم : ممارسة", "بكاء : دموع", "سفر : طائرة"], ans: "دم : شريان" },
+
+    // --- 2. إكمال الجمل (8 أسئلة) ---
+    { t: "إكمال الجمل", q: "اقطع ....... ليلاً أو نهاراً بالنظر في ......... فتزداد عقلاً وحكمة ومروءة.", opts: ["الوقت - التلفاز", "الفراغ - الكتب", "الطريق - المشي", "الحديث - الصمت"], ans: "الفراغ - الكتب" },
+    { t: "إكمال الجمل", q: "الابتسامة تفعل فعلها في ........ المجتمع، وجمع الناس و ........", opts: ["تفكك - تفرقتهم", "بناء - تقاربهم", "تطوير - عملهم", "نقاء - تعاضدهم"], ans: "نقاء - تعاضدهم" },
+    { t: "إكمال الجمل", q: "الابتسامة للحياة ....... العقل وتبدد ....... الثقال.", opts: ["تنشط - الهموم", "تريح - الأعباء", "تنمي - الأفكار", "تقوي - الأحزان"], ans: "تنشط - الهموم" },
+    { t: "إكمال الجمل", q: "لا تستعجل بـ ....... قبل أن ترى .......", opts: ["الحكم - الحقيقة", "النقد - الخطأ", "الاحتفال - المنجز", "الفرح - النجاح"], ans: "الاحتفال - المنجز" },
+    { t: "إكمال الجمل", q: "لا تقحم ....... في حياة أحد، من أرادك ........ لك.", opts: ["نفسك - أفسح", "رأيك - استمع", "وقتك - سمح", "اهتمامك - شكر"], ans: "نفسك - أفسح" },
+    { t: "إكمال الجمل", q: "لا تقد السيارة ....... سرعة حتى ........ أرواح الأبرياء.", opts: ["بأقصى - لا تزهق", "بأقل - تحمي", "بمتوسط - تحفظ", "بتهور - تقتل"], ans: "بأقصى - لا تزهق" },
+    { t: "إكمال الجمل", q: "إذا لم تكن أسداً يزأر ....... ، فلا تكن كلباً ينبح .......", opts: ["للحق - للباطل", "بالقوة - بالضعف", "بالعدل - بالظلم", "بالصدق - بالكذب"], ans: "للحق - للباطل" },
+    { t: "إكمال الجمل", q: "من ........ بما ليس فيك فهو خليق أن ......... بما ليس فيك.", opts: ["مدحك - يذمك", "أحبك - يكرهك", "عرفك - يجهلك", "أعطاك - يحرمك"], ans: "مدحك - يذمك" },
+
+    // --- 3. الخطأ السياقي (6 أسئلة) ---
+    { t: "الخطأ السياقي", q: "التكبر على المتواضع تواضع.", opts: ["التكبر", "على", "المتواضع", "تواضع"], ans: "المتواضع" },
+    { t: "الخطأ السياقي", q: "التكذيب فقط عند الرؤية.", opts: ["التكذيب", "فقط", "عند", "الرؤية"], ans: "التكذيب" },
+    { t: "الخطأ السياقي", q: "التكبر على الاعتراف بالخطأ يساعد على تضييق زاوية الانحراف عنده.", opts: ["التكبر", "الاعتراف", "تضييق", "الانحراف"], ans: "تضييق" },
+    { t: "الخطأ السياقي", q: "عندما رأيت أن الصدق يسوء بالناس تعلمت أن الغضب حكمة.", opts: ["رأيت", "الصدق", "يسوء", "الغضب"], ans: "الغضب" },
+    { t: "الخطأ السياقي", q: "من غضب من الحق كان في عينه باطلاً، ومن رضي بالباطل كان في قلبه حقيقة.", opts: ["غضب", "باطلاً", "رضي", "حقيقة"], ans: "حقيقة" },
+    { t: "الخطأ السياقي", q: "المملكة العربية السعودية قبلة المسلمين، لذا يجب علينا العمل على تشتيت جهود الأمة.", opts: ["قبلة", "يجب", "تشتيت", "الأمة"], ans: "تشتيت" },
+
+    // --- 4. المفردة الشاذة (6 أسئلة) ---
+    { t: "المفردة الشاذة", q: "حدد المفردة الشاذة:", opts: ["غدر", "أبرم", "نقض", "نكث"], ans: "أبرم" },
+    { t: "المفردة الشاذة", q: "حدد المفردة الشاذة:", opts: ["مكانة", "عزة", "صعود", "هجر"], ans: "هجر" },
+    { t: "المفردة الشاذة", q: "حدد المفردة الشاذة:", opts: ["متجدد", "متطور", "مقلد", "مبدع"], ans: "مقلد" },
+    { t: "المفردة الشاذة", q: "حدد المفردة الشاذة:", opts: ["فهم", "تدقيق", "تفكير", "تأمل"], ans: "فهم" },
+    { t: "المفردة الشاذة", q: "حدد المفردة الشاذة:", opts: ["إسماعيل", "إسحاق", "يعقوب", "أبو جهل"], ans: "أبو جهل" },
+    { t: "المفردة الشاذة", q: "حدد المفردة الشاذة:", opts: ["النماص", "تنومة", "أبها", "نيويورك"], ans: "نيويورك" },
+
+    // --- 5. استيعاب المقروء (6 أسئلة متنوعة) ---
+    { t: "استيعاب المقروء", q: "<div class='reading-passage'>ما من شيء أثقل على الإنسان من الوقت الذي يقضيه بدون فعل شيء، مثل أن تجلس مع شخص وتظلان صامتين؛ إما لأنكما لا يعرف بعضكما بعضاً، أو لشيء في نفسه منعه من التحدث معك، أو أنه ليس بينكما شيء تتحدثان حوله كالمصالح المشتركة، وهناك أسباب أخرى غابت عن حدسي.</div> تدل جملة (ما من شيء أثقل على الإنسان...) على أن الإنسان إذا جلس بمفرده فإنه:", opts: ["يهنأ", "يندم", "يتململ من الفراغ", "يبكي"], ans: "يتململ من الفراغ" },
+    { t: "استيعاب المقروء", q: "<div class='reading-passage'>ما من شيء أثقل على الإنسان من الوقت الذي يقضيه بدون فعل شيء، مثل أن تجلس مع شخص وتظلان صامتين؛ إما لأنكما لا يعرف بعضكما بعضاً، أو لشيء في نفسه منعه من التحدث معك، أو أنه ليس بينكما شيء تتحدثان حوله كالمصالح المشتركة، وهناك أسباب أخرى غابت عن حدسي.</div> في رأي الكاتب فإن عدم التواصل بين الناس سببه:", opts: ["اختلاف الميول", "وجود مصالح مشتركة", "أسباب واضحة وأخرى غير واضحة", "التردد"], ans: "أسباب واضحة وأخرى غير واضحة" },
+    { t: "استيعاب المقروء", q: "<div class='reading-passage'>ما من شيء أثقل على الإنسان من الوقت الذي يقضيه بدون فعل شيء، مثل أن تجلس مع شخص وتظلان صامتين؛ إما لأنكما لا يعرف بعضكما بعضاً، أو لشيء في نفسه منعه من التحدث معك، أو أنه ليس بينكما شيء تتحدثان حوله كالمصالح المشتركة، وهناك أسباب أخرى غابت عن حدسي.</div> علاقة جملة (لشيء في نفسه) بما قبلها:", opts: ["تعليل", "نتيجة", "تأكيد", "تناقض"], ans: "تعليل" },
+    { t: "استيعاب المقروء", q: "<div class='reading-passage'>عُرف عن عمر بن عبد العزيز -خامس الخلفاء الراشدين- زهده وعدله المطلق. فقد كان يرفض استغلال بيت مال المسلمين في أموره الخاصة، ووصل به الأمر لإطفاء السراج إذا انتقل من الحديث في شأن الدولة إلى شأن خاص بعائلته، مخافة أن يحاسبه الله على زيت المسلمين.</div> الموقف الوارد في النص عن 'إطفاء السراج' يدل على:", opts: ["البخل الشديد", "الخوف من الظلام", "الأمانة والورع الشديد", "عدم توفر الزيت"], ans: "الأمانة والورع الشديد" },
+    { t: "استيعاب المقروء", q: "<div class='reading-passage'>يعد اكتشاف النفط في المملكة العربية السعودية نقطة تحول كبرى. فبئر 'الدمام رقم 7' التي سُميت بـ 'بئر الخير' فتحت أبواب الرخاء الاقتصادي والتنمية الشاملة التي شملت التعليم والصحة والبنية التحتية، مما نقل المملكة لمصاف الدول المتقدمة.</div> الوصف المناسب لـ 'بئر الخير' بناءً على النص هو:", opts: ["بئر ماء عذب", "المصدر الأول للتنمية الحديثة", "بئر قديمة مهجورة", "بئر مخصصة للزراعة"], ans: "المصدر الأول للتنمية الحديثة" },
+    { t: "استيعاب المقروء", q: "<div class='reading-passage'>يحتوي العسل على مركبات طبيعية تساعد في تقوية جهاز المناعة وعلاج الالتهابات. وقد أثبتت الدراسات الحديثة ما ورد في القرآن الكريم عن فوائده الشفائية، حيث يعد العسل المنتج الوحيد الذي لا يفسد مع مرور الزمن إذا حُفظ بشكل صحيح.</div> الميزة الفريدة للعسل كما ورد في النص هي:", opts: ["طعمه الحلو", "عدم فساده بمرور الزمن", "رخص ثمنه", "توفره في كل مكان"], ans: "عدم فساده بمرور الزمن" },
+
+    // --- 6. الارتباط والاختلاف (6 أسئلة) ---
+    { t: "الارتباط والاختلاف", q: "الارتباط الأقوى لـ (سفينة نوح) هو:", opts: ["الجبل", "البحر", "الطوفان", "الصحراء"], ans: "الطوفان" },
+    { t: "الارتباط والاختلاف", q: "الارتباط الأقوى لـ (يوم التأسيس) هو:", opts: ["الإمام محمد بن سعود", "النفط", "التجارة", "السفر"], ans: "الإمام محمد بن سعود" },
+    { t: "الارتباط والاختلاف", q: "أي من هذه المدن السعودية ترتبط بمهنة (الغوص لؤلؤ) قديماً؟", opts: ["الجبيل", "الرياض", "حائل", "تبوك"], ans: "الجبيل" },
+    { t: "الارتباط والاختلاف", q: "الارتباط الأقوى لـ (مجهر) هو:", opts: ["كتاب", "تجارب", "خلايا", "ملعب"], ans: "خلايا" },
+    { t: "الارتباط والاختلاف", q: "ما الكلمة التي تختلف عن البقية:", opts: ["ساعة", "تقويم", "بوصلة", "ميزان"], ans: "ميزان" },
+    { t: "الارتباط والاختلاف", q: "الارتباط الأقوى لـ (جبل النور) هو:", opts: ["غار حراء", "غار ثور", "جبل أحد", "جبل عرفات"], ans: "غار حراء" }
+];
+
+    const currentModelId = "نموذج - 5";
+    let sName, sEmail, currentIdx = 0, userScore = 0, timer, finalQuestions, studentAnswers = [];
+
+    async function verifyAndStart() {
+        const emailInput = document.getElementById('studentEmail').value.trim().toLowerCase();
+        if(!emailInput.includes('@')) return alert("يرجى إدخال إيميل منصة مدرستي");
+        document.getElementById('status-msg').innerText = "جاري التحقق... ⏳";
+        try {
+            const allowedDoc = await db.collection("allowed_students").doc(emailInput).get();
+            if (!allowedDoc.exists) { showLock("هذا الإيميل غير مسجل. يرجى مراجعة المعلم."); return; }
+            sName = allowedDoc.data().name; sEmail = emailInput;
+            const resultCheck = await db.collection("student_results").where("email", "==", sEmail).where("model_id", "==", currentModelId).get();
+            if (!resultCheck.empty) { showLock(`عذراً يا ${sName}، لقد سبق لك خوض هذا الاختبار. استمر في التألق!`); return; }
+            document.getElementById('challenger-display').innerText = `المتحدي: ${sName}`;
+            finalQuestions = [...rawQuizData].sort(() => Math.random() - 0.5);
+            document.getElementById('start-page').classList.add('hidden');
+            document.getElementById('quiz-page').classList.remove('hidden');
+            loadQuestion();
+        } catch (e) { alert("خطأ في الاتصال بالسيرفر."); }
+    }
+
+    function showLock(msg) {
+        document.getElementById('start-page').classList.add('hidden');
+        document.getElementById('lock-screen').classList.remove('hidden');
+        document.getElementById('lock-message').innerText = msg;
+    }
+
+    function loadQuestion() {
+        if(currentIdx >= finalQuestions.length) return finish();
+        const data = finalQuestions[currentIdx];
+        document.getElementById('q-counter').innerText = `سؤال ${currentIdx+1} من ${finalQuestions.length}`;
+        document.getElementById('q-type-label').innerText = data.t;
+        document.getElementById('question-text').innerHTML = data.q;
+        document.getElementById('next-btn').classList.add('hidden');
+        const box = document.getElementById('options-area'); box.innerHTML = '';
+        [...data.opts].sort(() => Math.random() - 0.5).forEach(o => {
+            const d = document.createElement('div'); d.className = 'opt'; d.innerText = o;
+            d.onclick = () => {
+                clearInterval(timer);
+                const isCorrect = (o === data.ans); if(isCorrect) userScore++;
+                studentAnswers.push({ qText: data.q, studentAns: o, correctAns: data.ans, isCorrect: isCorrect, type: data.t });
+                document.querySelectorAll('.opt').forEach(el => {
+                    el.onclick = null;
+                    if(el.innerText === data.ans) el.classList.add('correct');
+                    else if(el.innerText === o) el.classList.add('wrong');
+                });
+                document.getElementById('next-btn').classList.remove('hidden');
+            };
+            box.appendChild(d);
+        });
+        startTimer();
+    }
+
+    function startTimer() {
+        let s = 45; document.getElementById('timer').innerText = s;
+        clearInterval(timer);
+        timer = setInterval(() => {
+            s--; document.getElementById('timer').innerText = s;
+            if(s<=0) { clearInterval(timer); nextQuestion(); }
+        }, 1000);
+    }
+
+    function nextQuestion() { currentIdx++; loadQuestion(); }
+
+    async function finish() {
+        document.getElementById('quiz-page').classList.add('hidden');
+        document.getElementById('result-page').classList.remove('hidden');
+        
+                const sections = { tan: 0, ekm: 0, syq: 0, st: 0, mfr: 0, art: 0, ikh: 0 };
+        const map = { 
+            "التناظر اللفظي": "tan", 
+            "إكمال الجمل": "ekm", 
+            "الخطأ السياقي": "syq", 
+            "استيعاب المقروء": "st", 
+            "المفردة الشاذة": "mfr", 
+            "الارتباط والاختلاف": "art" 
+        };
+
+        Object.keys(map).forEach(key => {
+            const qInType = studentAnswers.filter(a => a.type === key);
+            if(qInType.length > 0) {
+                const correct = qInType.filter(a => a.isCorrect).length;
+                const percent = Math.round((correct / qInType.length) * 100);
+                
+                if (map[key] === "art") {
+                    sections.art = percent; 
+                    sections.ikh = percent; 
+                } else {
+                    sections[map[key]] = percent;
+                }
+            }
+        });
+
+        await db.collection("student_results").add({ 
+            name: sName, 
+            email: sEmail, 
+            score: userScore, 
+            total: finalQuestions.length, 
+            model_id: currentModelId, 
+            sections: sections, 
+            answers: studentAnswers,
+            time: firebase.firestore.FieldValue.serverTimestamp() 
+        });
+
+        document.getElementById('final-greeting').innerHTML = `جهدك اليوم محل تقدير يا (${sName}) 💐<br>بإصرار وعزيمة ستصل لمستوى أعلى!`;
+        document.getElementById('score-text').innerText = `${userScore} / ${finalQuestions.length}`;
+
+    }
+</script>
+</body>
+</html>
